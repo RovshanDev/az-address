@@ -46,20 +46,15 @@ public final class AddressParser {
     private static final Locale AZ = Locale.forLanguageTag("az");
 
     private final Gazetteer gazetteer;
-    private final String cityOfKnownDistricts;
 
-    /** Default parser: built-in dictionary, known districts belong to Bakı. */
+    /** Default parser with the built-in dictionary of Azerbaijani cities, Bakı districts and rayons. */
     public AddressParser() {
-        this(new Gazetteer(), "Bakı");
+        this(new Gazetteer());
     }
 
-    /**
-     * @param gazetteer            dictionary of known cities and districts
-     * @param cityOfKnownDistricts city to use when the text names a known district but no city (may be null)
-     */
-    public AddressParser(Gazetteer gazetteer, String cityOfKnownDistricts) {
+    /** @param gazetteer dictionary of known cities, districts and rayons */
+    public AddressParser(Gazetteer gazetteer) {
         this.gazetteer = gazetteer;
-        this.cityOfKnownDistricts = cityOfKnownDistricts;
     }
 
     /** Returns the parsed address, or an empty Optional if city or street cannot be found. */
@@ -108,8 +103,8 @@ public final class AddressParser {
         }
         flush(draft, false);
 
-        if (draft.city == null && draft.districtKnown) {
-            draft.city = cityOfKnownDistricts;
+        if (draft.city == null) {
+            draft.city = draft.impliedCity;     // "Xətai" -> Bakı, "Ağcabədi rayonu" -> Ağcabədi
         }
         if (draft.city == null || draft.street == null) {
             return Optional.empty();
@@ -165,17 +160,28 @@ public final class AddressParser {
         draft.pending.clear();
     }
 
-    /** Tries the dictionary: city first, then district (unless a house number follows). */
+    /**
+     * Tries the dictionary: city, then city district, then rayon. Districts and rayons are skipped
+     * when a house number follows ("Nizami 96", "Babək 12" are streets).
+     */
     private boolean assignKnownPlace(Draft draft, String name, boolean beforeNumber) {
         Optional<String> city = gazetteer.city(name);
         if (city.isPresent() && draft.city == null) {
             draft.city = city.get();
             return true;
         }
+        if (beforeNumber) {
+            return false;
+        }
         Optional<String> district = gazetteer.district(name);
-        if (!beforeNumber && district.isPresent() && draft.district == null) {
+        if (district.isPresent() && draft.district == null) {
             draft.district = district.get();
-            draft.districtKnown = true;
+            draft.impliedCity = gazetteer.cityOfDistricts().orElse(null);
+            return true;
+        }
+        Optional<String> region = gazetteer.region(name);
+        if (region.isPresent() && draft.city == null) {
+            draft.city = region.get();          // a rayon name on its own is the town, e.g. "Ağcabədi"
             return true;
         }
         return false;
@@ -184,11 +190,21 @@ public final class AddressParser {
     private void assign(Draft draft, Role role, List<String> words) {
         String name = String.join(" ", words);
         switch (role) {
-            case CITY -> draft.city = gazetteer.city(name).orElse(titleCase(name));
+            case CITY -> draft.city = gazetteer.city(name)
+                    .or(() -> gazetteer.region(name))
+                    .orElse(titleCase(name));
             case DISTRICT -> {
-                Optional<String> known = gazetteer.district(name);
-                draft.district = known.orElse(titleCase(name));
-                draft.districtKnown = known.isPresent();
+                Optional<String> cityDistrict = gazetteer.district(name);
+                Optional<String> region = gazetteer.region(name);
+                if (cityDistrict.isPresent()) {
+                    draft.district = cityDistrict.get();
+                    draft.impliedCity = gazetteer.cityOfDistricts().orElse(null);
+                } else if (region.isPresent()) {
+                    draft.district = region.get();
+                    draft.impliedCity = region.get();
+                } else {
+                    draft.district = titleCase(name);
+                }
             }
             case STREET -> draft.street = titleCase(name);
         }
@@ -208,7 +224,7 @@ public final class AddressParser {
         String street;
         String building;
         String apartment;
-        boolean districtKnown;
+        String impliedCity;
         Role expected;
         final List<String> pending = new ArrayList<>();
     }

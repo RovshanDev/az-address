@@ -26,6 +26,11 @@ class AddressParserTest {
         Sumqayıt ş., Sülh küç. 12/4                             | Sumqayıt | -      | Sülh   | 12/4 | -
         küç. Nizami 96A, Bakı                                   | Bakı     | -      | Nizami | 96A  | -
         Bakı, Nizami 96                                         | Bakı     | -      | Nizami | 96   | -
+        Ağcabədi, Nizami küç. 5                                 | Ağcabədi | -        | Nizami        | 5  | -
+        agcabedi seheri, nizami kuc 5                           | Ağcabədi | -        | Nizami        | 5  | -
+        Ağcabədi rayonu, Nizami küç. 5                          | Ağcabədi | Ağcabədi | Nizami        | 5  | -
+        Naftalan ş., Heydər Əliyev pr. 3                        | Naftalan | -        | Heydər Əliyev | 3  | -
+        Bakı, Babək 12                                          | Bakı     | -        | Babək         | 12 | -
         """)
     void parsesCommonSpellings(String raw, String city, String district, String street,
                                String building, String apartment) {

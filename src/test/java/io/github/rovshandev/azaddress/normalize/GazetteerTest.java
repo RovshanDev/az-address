@@ -24,6 +24,14 @@ class GazetteerTest {
     }
 
     @Test
+    void findsRayonsAndKnowsWhichCityTheDistrictsBelongTo() {
+        assertThat(gazetteer.region("agcabedi")).contains("Ağcabədi");
+        assertThat(gazetteer.region("SHAMAXI")).contains("Şamaxı");
+        assertThat(gazetteer.city("Naftalan")).contains("Naftalan");
+        assertThat(gazetteer.cityOfDistricts()).contains("Bakı");
+    }
+
+    @Test
     void returnsEmptyForUnknownNames() {
         assertThat(gazetteer.city("Paris")).isEmpty();
         assertThat(gazetteer.district("Manhattan")).isEmpty();
@@ -36,5 +44,6 @@ class GazetteerTest {
         assertThat(custom.city("quba")).contains("Quba");
         assertThat(custom.district("qirmizi qesebe")).contains("Qırmızı Qəsəbə");
         assertThat(custom.city("Bakı")).isEmpty();
+        assertThat(custom.cityOfDistricts()).isEmpty();
     }
 }

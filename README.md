@@ -7,7 +7,7 @@ Sərbəst formada yazılmış Azərbaycan ünvanlarını normallaşdıran və hi
 
 *Java library that normalizes and parses free-form Azerbaijani addresses.*
 
-> **Status:** ilkin versiya (v0.1 hazırlanır). Parser işləyir, 38 test keçir; aşağıdakı məhdudiyyətlərə bax.
+> **Status:** ilkin versiya (v0.1 hazırlanır). Parser işləyir, 44 test keçir; aşağıdakı məhdudiyyətlərə bax.
 
 ## Problem
 
@@ -61,7 +61,7 @@ Tanınan işarə sözləri:
 | Bina | `ev`, `bina` və ya küçədən sonrakı nömrə (`96`, `96A`, `12/4`) |
 | Mənzil | `mənzil`, `m.`, `kv.` və ya bina nömrəsindən sonrakı ikinci nömrə |
 
-Şəhər yazılmayıb, amma Bakının rayonu tanınıbsa, şəhər `Bakı` götürülür.
+Lüğətdə respublika tabeli 11 şəhər, Bakının 12 rayonu və ölkənin 67 rayonu var (60 + Naxçıvan MR-da 7). Şəhər yazılmayıbsa: Bakının rayonu tanınanda şəhər `Bakı`, ölkə rayonu tanınanda isə rayonun adı götürülür (`Ağcabədi rayonu` → şəhər `Ağcabədi`).
 
 Layihəni yığmaq üçün JDK 21 kifayətdir, Maven quraşdırmaq lazım deyil:
 
@@ -73,7 +73,9 @@ cd az-address
 
 ## Məhdudiyyətlər
 
-- Lüğətdə hələlik 11 şəhər və Bakının 12 rayonu var.
+- Kəndlər və qəsəbələr lüğətdə yoxdur; işarə sözü ilə (`şəhəri`) yazılanda yenə tanınır.
+- Mərkəzi rayonla eyniadlı olmayan rayonlarda şəhər rayonun adı ilə götürülür (məs. `Abşeron rayonu` → şəhər `Abşeron`, əslində Xırdalan), əgər şəhər ayrıca yazılmayıbsa.
+- Yazı səhvləri düzəldilmir: `agcebedi` → `Agcebedi` (düzgünü `Ağcabədi`).
 - İngilis transliterasiyası tanınmır: `Khatai`, `Lankaran` (orada `ə` → `a` yazılır).
 - Vergülsüz və işarə sözsüz uzun yazılışlar səhv ayrıla bilər: `Bakı Xətai Babək pr 12` → küçə `Xətai Babək Pr`.
 - Küçə adlarında `ə`, `ş`, `ç` hərfləri bərpa olunmur: `neftciler` → `Neftciler`.
