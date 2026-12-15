@@ -33,6 +33,10 @@ class AddressParserTest {
         Bakı, Babək 12                                          | Bakı     | -        | Babək         | 12 | -
         agcebedi seheri, nizami kuc 5                           | Ağcabədi | -        | Nizami        | 5  | -
         Sumqayt, Sülh küç. 12                                   | Sumqayıt | -        | Sülh          | 12 | -
+        Nizami street 96, Nasimi district, Baku                 | Bakı     | Nəsimi   | Nizami        | 96 | -
+        Khatai, 28 May 15                                       | Bakı     | Xətai    | 28 May        | 15 | -
+        Ganja, Ataturk ave. 25, apt. 3                          | Gəncə    | -        | Ataturk       | 25 | 3
+        Lankaran city, Hazi Aslanov st 10                       | Lənkəran | -        | Hazi Aslanov  | 10 | -
         """)
     void parsesCommonSpellings(String raw, String city, String district, String street,
                                String building, String apartment) {
@@ -44,7 +48,8 @@ class AddressParserTest {
         Set<Address> unique = Stream.of(
                         "Bakı şəhəri, Nəsimi rayonu, Nizami küçəsi 96, mənzil 12",
                         "Baki s., Nesimi r-nu, Nizami kuc. 96, m.12",
-                        "nizami kuc 96 menzil 12 nesimi baki")
+                        "nizami kuc 96 menzil 12 nesimi baki",
+                        "Nizami street 96, Nasimi district, Baku, apt 12")
                 .map(parser::parse)
                 .flatMap(java.util.Optional::stream)
                 .collect(Collectors.toSet());

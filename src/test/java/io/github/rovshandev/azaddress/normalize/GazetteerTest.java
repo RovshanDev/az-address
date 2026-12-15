@@ -50,6 +50,17 @@ class GazetteerTest {
     }
 
     @Test
+    void findsEnglishSpellings() {
+        assertThat(gazetteer.city("Baku")).contains("Bakı");
+        assertThat(gazetteer.city("Ganja")).contains("Gəncə");
+        assertThat(gazetteer.city("Sumgait")).contains("Sumqayıt"); // English spelling with one letter less
+        assertThat(gazetteer.district("Khatai")).contains("Xətai");
+        assertThat(gazetteer.district("Garadagh")).contains("Qaradağ");
+        assertThat(gazetteer.region("Gabala")).contains("Qəbələ");
+        assertThat(gazetteer.region("Shamakhi")).contains("Şamaxı");
+    }
+
+    @Test
     void returnsEmptyForUnknownNames() {
         assertThat(gazetteer.city("Paris")).isEmpty();
         assertThat(gazetteer.district("Manhattan")).isEmpty();

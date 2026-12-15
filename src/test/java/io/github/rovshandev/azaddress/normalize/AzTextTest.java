@@ -34,4 +34,18 @@ class AzTextTest {
     void foldGivesSameKeyForDifferentSpellings(String input, String expectedKey) {
         assertThat(AzText.fold(input)).isEqualTo(expectedKey);
     }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Xətai,     Khatai",
+        "Gəncə,     Ganja",
+        "Qəbələ,    Gabala",
+        "Lənkəran,  Lankaran",
+        "Şamaxı,    Shamakhi",
+        "Naxçıvan,  Nakhchivan",
+        "Cəlilabad, Jalilabad"
+    })
+    void englishKeyMatchesCommonEnglishSpelling(String azerbaijani, String english) {
+        assertThat(AzText.englishKey(azerbaijani)).isEqualTo(AzText.fold(english));
+    }
 }

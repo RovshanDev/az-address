@@ -31,11 +31,18 @@ public final class AddressParser {
             Map.entry("ray.", Role.DISTRICT), Map.entry("rayon", Role.DISTRICT), Map.entry("rayonu", Role.DISTRICT),
             Map.entry("k.", Role.STREET), Map.entry("kuc", Role.STREET), Map.entry("kuc.", Role.STREET),
             Map.entry("kuce", Role.STREET), Map.entry("kucesi", Role.STREET),
-            Map.entry("pr.", Role.STREET), Map.entry("prospekt", Role.STREET), Map.entry("prospekti", Role.STREET));
+            Map.entry("pr.", Role.STREET), Map.entry("prospekt", Role.STREET), Map.entry("prospekti", Role.STREET),
+            // English
+            Map.entry("city", Role.CITY),
+            Map.entry("district", Role.DISTRICT), Map.entry("dist.", Role.DISTRICT),
+            Map.entry("street", Role.STREET), Map.entry("str.", Role.STREET), Map.entry("st", Role.STREET),
+            Map.entry("st.", Role.STREET), Map.entry("avenue", Role.STREET), Map.entry("ave", Role.STREET),
+            Map.entry("ave.", Role.STREET));
 
     /** Words written before a number. */
-    private static final Set<String> BUILDING_MARKERS = Set.of("ev", "bina");
-    private static final Set<String> APARTMENT_MARKERS = Set.of("m", "m.", "menzil", "men.", "kv", "kv.");
+    private static final Set<String> BUILDING_MARKERS = Set.of("ev", "bina", "house", "building");
+    private static final Set<String> APARTMENT_MARKERS = Set.of(
+            "m", "m.", "menzil", "men.", "kv", "kv.", "apt", "apt.", "apartment", "flat");
 
     /** House or apartment number: "96", "96a", "12/4". */
     private static final Pattern NUMBER = Pattern.compile("\\d+\\p{L}?(/\\d+)?");
