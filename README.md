@@ -7,7 +7,7 @@ Sərbəst formada yazılmış Azərbaycan ünvanlarını normallaşdıran və hi
 
 *Java library that normalizes and parses free-form Azerbaijani addresses.*
 
-> **Status:** ilkin versiya (v0.1 hazırlanır). Parser işləyir, 56 test keçir; aşağıdakı məhdudiyyətlərə bax.
+> **Status:** v0.1.0 — ilk açıq versiya. 56 test keçir; aşağıdakı məhdudiyyətlərə bax. Təkliflər və tanınmayan ünvan nümunələri üçün [issue açın](https://github.com/RovshanDev/az-address/issues).
 
 ## Problem
 
@@ -39,6 +39,34 @@ flowchart LR
 | `parser` | Mətni şəhər, rayon, küçə, bina və mənzilə ayırmaq |
 | `model` | Nəticəni saxlayan tiplər |
 | `geocode` | Ünvanı koordinata çevirmək (istəyə bağlı) |
+
+## Quraşdırma
+
+Kitabxana [JitPack](https://jitpack.io/#RovshanDev/az-address) ilə paylanır. Maven layihəsində `pom.xml`-ə əlavə edin:
+
+```xml
+<repositories>
+    <repository>
+        <id>jitpack.io</id>
+        <url>https://jitpack.io</url>
+    </repository>
+</repositories>
+
+<dependency>
+    <groupId>com.github.RovshanDev</groupId>
+    <artifactId>az-address</artifactId>
+    <version>v0.1.0</version>
+</dependency>
+```
+
+Gradle:
+
+```groovy
+repositories { maven { url 'https://jitpack.io' } }
+dependencies { implementation 'com.github.RovshanDev:az-address:v0.1.0' }
+```
+
+Java 21 və ya daha yeni versiya lazımdır.
 
 ## İstifadə
 
@@ -90,7 +118,9 @@ cd az-address
 - [x] Normallaşdırma
 - [x] Parser və real yazılış nümunələri ilə testlər
 - [ ] Nominatim ilə geokodlaşdırma
-- [ ] v0.1.0 release (JitPack)
+- [x] v0.1.0 release (JitPack)
+- [ ] v0.2: küçə adları lüğəti (OpenStreetMap, ODbL)
+- [ ] Digər alətlərlə müqayisə (libpostal, Nominatim)
 
 ## Lisenziya
 
