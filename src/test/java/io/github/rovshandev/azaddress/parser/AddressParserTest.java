@@ -1,0 +1,54 @@
+package io.github.rovshandev.azaddress.parser;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.rovshandev.azaddress.model.Address;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class AddressParserTest {
+
+    private final AddressParser parser = new AddressParser();
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', nullValues = "-", textBlock = """
+        Bakı şəhəri, Nəsimi rayonu, Nizami küçəsi 96, mənzil 12 | Bakı     | Nəsimi | Nizami | 96   | 12
+        Baki s., Nesimi r-nu, Nizami kuc. 96, m.12              | Bakı     | Nəsimi | Nizami | 96   | 12
+        nizami kuc 96 menzil 12 nesimi baki                     | Bakı     | Nəsimi | Nizami | 96   | 12
+        BAKI ŞƏHƏRİ, XƏTAİ R-NU, 28 MAY KÜÇ. 15                 | Bakı     | Xətai  | 28 May | 15   | -
+        Xətai, 28 May 15                                        | Bakı     | Xətai  | 28 May | 15   | -
+        Sumqayıt ş., Sülh küç. 12/4                             | Sumqayıt | -      | Sülh   | 12/4 | -
+        küç. Nizami 96A, Bakı                                   | Bakı     | -      | Nizami | 96A  | -
+        Bakı, Nizami 96                                         | Bakı     | -      | Nizami | 96   | -
+        """)
+    void parsesCommonSpellings(String raw, String city, String district, String street,
+                               String building, String apartment) {
+        assertThat(parser.parse(raw)).contains(new Address(city, district, street, building, apartment));
+    }
+
+    @Test
+    void differentSpellingsOfOneAddressBecomeOneAddress() {
+        Set<Address> unique = Stream.of(
+                        "Bakı şəhəri, Nəsimi rayonu, Nizami küçəsi 96, mənzil 12",
+                        "Baki s., Nesimi r-nu, Nizami kuc. 96, m.12",
+                        "nizami kuc 96 menzil 12 nesimi baki")
+                .map(parser::parse)
+                .flatMap(java.util.Optional::stream)
+                .collect(Collectors.toSet());
+
+        assertThat(unique).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "Bakı, Nəsimi r-nu", "salam dünya"})
+    void returnsEmptyWhenCityOrStreetIsMissing(String raw) {
+        assertThat(parser.parse(raw)).isEmpty();
+    }
+}

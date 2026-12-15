@@ -1,0 +1,215 @@
+package io.github.rovshandev.azaddress.parser;
+
+import io.github.rovshandev.azaddress.model.Address;
+import io.github.rovshandev.azaddress.normalize.AzText;
+import io.github.rovshandev.azaddress.normalize.Gazetteer;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * Splits a free-form Azerbaijani address into city, district, street, building and apartment.
+ *
+ * <p>Works with marker words ("rayonu", "r-nu", "küç.", "mənzil", "m." ...) and a dictionary of known
+ * place names. Thread-safe: the parser keeps no state between calls.
+ */
+public final class AddressParser {
+
+    /** Which part of the address a group of words describes. */
+    private enum Role { CITY, DISTRICT, STREET }
+
+    /** Words written after (or before) a name. Keys are folded: "küç." is stored as "kuc.". */
+    private static final Map<String, Role> NAME_MARKERS = Map.ofEntries(
+            Map.entry("s.", Role.CITY), Map.entry("seher", Role.CITY), Map.entry("seheri", Role.CITY),
+            Map.entry("r.", Role.DISTRICT), Map.entry("r-n", Role.DISTRICT), Map.entry("r-nu", Role.DISTRICT),
+            Map.entry("ray.", Role.DISTRICT), Map.entry("rayon", Role.DISTRICT), Map.entry("rayonu", Role.DISTRICT),
+            Map.entry("k.", Role.STREET), Map.entry("kuc", Role.STREET), Map.entry("kuc.", Role.STREET),
+            Map.entry("kuce", Role.STREET), Map.entry("kucesi", Role.STREET),
+            Map.entry("pr.", Role.STREET), Map.entry("prospekt", Role.STREET), Map.entry("prospekti", Role.STREET));
+
+    /** Words written before a number. */
+    private static final Set<String> BUILDING_MARKERS = Set.of("ev", "bina");
+    private static final Set<String> APARTMENT_MARKERS = Set.of("m", "m.", "menzil", "men.", "kv", "kv.");
+
+    /** House or apartment number: "96", "96a", "12/4". */
+    private static final Pattern NUMBER = Pattern.compile("\\d+\\p{L}?(/\\d+)?");
+
+    /** "m.12" -> "m. 12": a marker glued to a number. */
+    private static final Pattern GLUED_MARKER = Pattern.compile("([\\p{L}-]+\\.)(\\d)");
+
+    private static final Locale AZ = Locale.forLanguageTag("az");
+
+    private final Gazetteer gazetteer;
+    private final String cityOfKnownDistricts;
+
+    /** Default parser: built-in dictionary, known districts belong to Bakı. */
+    public AddressParser() {
+        this(new Gazetteer(), "Bakı");
+    }
+
+    /**
+     * @param gazetteer            dictionary of known cities and districts
+     * @param cityOfKnownDistricts city to use when the text names a known district but no city (may be null)
+     */
+    public AddressParser(Gazetteer gazetteer, String cityOfKnownDistricts) {
+        this.gazetteer = gazetteer;
+        this.cityOfKnownDistricts = cityOfKnownDistricts;
+    }
+
+    /** Returns the parsed address, or an empty Optional if city or street cannot be found. */
+    public Optional<Address> parse(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        List<String> tokens = tokenize(raw);
+        Draft draft = new Draft();
+
+        for (int i = 0; i < tokens.size(); i++) {
+            String token = tokens.get(i);
+            String key = AzText.fold(token);
+
+            if (token.equals(",")) {
+                flush(draft, false);
+            } else if (NAME_MARKERS.containsKey(key)) {
+                Role role = NAME_MARKERS.get(key);
+                if (draft.pending.isEmpty()) {
+                    draft.expected = role;           // "küç. Nizami": the name comes after the marker
+                } else {
+                    assign(draft, role, draft.pending); // "Nizami küç.": the name came before the marker
+                    draft.pending.clear();
+                }
+            } else if (BUILDING_MARKERS.contains(key) || APARTMENT_MARKERS.contains(key)) {
+                flush(draft, true);
+                if (i + 1 < tokens.size() && NUMBER.matcher(tokens.get(i + 1)).matches()) {
+                    String value = tokens.get(++i).toUpperCase(AZ);
+                    if (BUILDING_MARKERS.contains(key)) {
+                        draft.building = value;
+                    } else {
+                        draft.apartment = value;
+                    }
+                }
+            } else if (NUMBER.matcher(token).matches() && !startsStreetName(draft, tokens, i)) {
+                flush(draft, true);
+                String value = token.toUpperCase(AZ);
+                if (draft.building == null) {
+                    draft.building = value;
+                } else if (draft.apartment == null) {
+                    draft.apartment = value;
+                }
+            } else {
+                draft.pending.add(token);
+            }
+        }
+        flush(draft, false);
+
+        if (draft.city == null && draft.districtKnown) {
+            draft.city = cityOfKnownDistricts;
+        }
+        if (draft.city == null || draft.street == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new Address(draft.city, draft.district, draft.street, draft.building, draft.apartment));
+    }
+
+    /** Lower-cases, separates commas and glued markers, splits on spaces. */
+    private static List<String> tokenize(String raw) {
+        String text = AzText.clean(raw).replace(",", " , ");
+        text = GLUED_MARKER.matcher(text).replaceAll("$1 $2");
+        return Arrays.stream(text.split(" "))
+                .filter(token -> !token.isEmpty())
+                .toList();
+    }
+
+    /** "28 May 15": a number followed by a word, before any street was found, is part of a street name. */
+    private static boolean startsStreetName(Draft draft, List<String> tokens, int i) {
+        if (!draft.pending.isEmpty() || draft.street != null || i + 1 >= tokens.size()) {
+            return false;
+        }
+        String next = tokens.get(i + 1);
+        String nextKey = AzText.fold(next);
+        return !next.equals(",")
+                && !NUMBER.matcher(next).matches()
+                && !NAME_MARKERS.containsKey(nextKey)
+                && !BUILDING_MARKERS.contains(nextKey)
+                && !APARTMENT_MARKERS.contains(nextKey);
+    }
+
+    /**
+     * Assigns words collected so far. A preceding marker ("küç. Nizami") decides the role; otherwise
+     * the dictionary does. {@code beforeNumber} means a house number follows, so unknown words are a street.
+     */
+    private void flush(Draft draft, boolean beforeNumber) {
+        if (draft.pending.isEmpty()) {
+            return;
+        }
+        if (draft.expected != null) {
+            assign(draft, draft.expected, draft.pending);
+            draft.expected = null;
+        } else if (!assignKnownPlace(draft, String.join(" ", draft.pending), beforeNumber)) {
+            List<String> unknown = new ArrayList<>();
+            for (String word : draft.pending) {
+                if (draft.pending.size() == 1 || !assignKnownPlace(draft, word, beforeNumber)) {
+                    unknown.add(word);
+                }
+            }
+            if (!unknown.isEmpty() && draft.street == null) {
+                draft.street = titleCase(String.join(" ", unknown));
+            }
+        }
+        draft.pending.clear();
+    }
+
+    /** Tries the dictionary: city first, then district (unless a house number follows). */
+    private boolean assignKnownPlace(Draft draft, String name, boolean beforeNumber) {
+        Optional<String> city = gazetteer.city(name);
+        if (city.isPresent() && draft.city == null) {
+            draft.city = city.get();
+            return true;
+        }
+        Optional<String> district = gazetteer.district(name);
+        if (!beforeNumber && district.isPresent() && draft.district == null) {
+            draft.district = district.get();
+            draft.districtKnown = true;
+            return true;
+        }
+        return false;
+    }
+
+    private void assign(Draft draft, Role role, List<String> words) {
+        String name = String.join(" ", words);
+        switch (role) {
+            case CITY -> draft.city = gazetteer.city(name).orElse(titleCase(name));
+            case DISTRICT -> {
+                Optional<String> known = gazetteer.district(name);
+                draft.district = known.orElse(titleCase(name));
+                draft.districtKnown = known.isPresent();
+            }
+            case STREET -> draft.street = titleCase(name);
+        }
+    }
+
+    /** "28 may" -> "28 May", "nizami" -> "Nizami". */
+    private static String titleCase(String text) {
+        return Arrays.stream(text.split(" "))
+                .map(word -> word.substring(0, 1).toUpperCase(AZ) + word.substring(1))
+                .collect(Collectors.joining(" "));
+    }
+
+    /** Mutable working state of one parse call. Lives only inside parse(), so the parser stays thread-safe. */
+    private static final class Draft {
+        String city;
+        String district;
+        String street;
+        String building;
+        String apartment;
+        boolean districtKnown;
+        Role expected;
+        final List<String> pending = new ArrayList<>();
+    }
+}

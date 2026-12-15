@@ -7,7 +7,7 @@ Sərbəst formada yazılmış Azərbaycan ünvanlarını normallaşdıran və hi
 
 *Java library that normalizes and parses free-form Azerbaijani addresses.*
 
-> **Status:** ilkin mərhələ. Hazırda yalnız layihə skeleti var, parser hələ yazılmayıb.
+> **Status:** ilkin versiya (v0.1 hazırlanır). Parser işləyir, 38 test keçir; aşağıdakı məhdudiyyətlərə bax.
 
 ## Problem
 
@@ -42,7 +42,28 @@ flowchart LR
 
 ## İstifadə
 
-İctimai API hələ yoxdur, nümunə v0.1 ilə əlavə olunacaq. Layihəni yığmaq üçün JDK 21 kifayətdir, Maven quraşdırmaq lazım deyil:
+```java
+AddressParser parser = new AddressParser();
+
+Optional<Address> address = parser.parse("Baki s., Nesimi r-nu, Nizami kuc. 96, m.12");
+// Address[city=Bakı, district=Nəsimi, street=Nizami, building=96, apartment=12]
+```
+
+Eyni ünvanın fərqli yazılışları bərabər `Address` obyektləri verir, ona görə `Set<Address>` dublikatları özü təmizləyir. Şəhər və ya küçə tapılmayanda nəticə `Optional.empty()` olur.
+
+Tanınan işarə sözləri:
+
+| Hissə | Nümunələr |
+|---|---|
+| Şəhər | `şəhəri`, `ş.`, `seheri` |
+| Rayon | `rayonu`, `r-nu`, `r.`, `ray.` |
+| Küçə / prospekt | `küçəsi`, `küç.`, `kuc`, `k.`, `prospekti`, `pr.` |
+| Bina | `ev`, `bina` və ya küçədən sonrakı nömrə (`96`, `96A`, `12/4`) |
+| Mənzil | `mənzil`, `m.`, `kv.` və ya bina nömrəsindən sonrakı ikinci nömrə |
+
+Şəhər yazılmayıb, amma Bakının rayonu tanınıbsa, şəhər `Bakı` götürülür.
+
+Layihəni yığmaq üçün JDK 21 kifayətdir, Maven quraşdırmaq lazım deyil:
 
 ```bash
 git clone https://github.com/RovshanDev/az-address.git
@@ -52,17 +73,20 @@ cd az-address
 
 ## Məhdudiyyətlər
 
-- Parser hələ yazılmayıb, kitabxana istifadəyə hazır deyil.
-- Ünvanın real mövcudluğunu yoxlamaq məqsəd deyil: yalnız mətn emal olunur.
+- Lüğətdə hələlik 11 şəhər və Bakının 12 rayonu var.
+- İngilis transliterasiyası tanınmır: `Khatai`, `Lankaran` (orada `ə` → `a` yazılır).
+- Vergülsüz və işarə sözsüz uzun yazılışlar səhv ayrıla bilər: `Bakı Xətai Babək pr 12` → küçə `Xətai Babək Pr`.
+- Küçə adlarında `ə`, `ş`, `ç` hərfləri bərpa olunmur: `neftciler` → `Neftciler`.
+- Ünvanın real mövcudluğu yoxlanmır: yalnız mətn emal olunur.
 - Geokodlaşdırma üçün planlaşdırılan Nominatim (OpenStreetMap) saniyədə ən çoxu 1 sorğuya icazə verir.
 
 ## Roadmap
 
 - [x] Layihə skeleti, CI
-- [ ] Ünvan modeli
-- [ ] Rayon və şəhər lüğəti
-- [ ] Normallaşdırma
-- [ ] Parser və real yazılış nümunələri ilə testlər
+- [x] Ünvan modeli
+- [x] Rayon və şəhər lüğəti
+- [x] Normallaşdırma
+- [x] Parser və real yazılış nümunələri ilə testlər
 - [ ] Nominatim ilə geokodlaşdırma
 - [ ] v0.1.0 release (JitPack)
 
