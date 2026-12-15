@@ -1,0 +1,40 @@
+package io.github.rovshandev.azaddress.normalize;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class GazetteerTest {
+
+    private final Gazetteer gazetteer = new Gazetteer();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Bakı", "baki", "BAKI", " Baki "})
+    void findsBakuInAnySpelling(String raw) {
+        assertThat(gazetteer.city(raw)).contains("Bakı");
+    }
+
+    @Test
+    void findsDistrictWrittenWithoutAzerbaijaniLetters() {
+        assertThat(gazetteer.district("xetai")).contains("Xətai");
+        assertThat(gazetteer.district("Nesimi")).contains("Nəsimi");
+    }
+
+    @Test
+    void returnsEmptyForUnknownNames() {
+        assertThat(gazetteer.city("Paris")).isEmpty();
+        assertThat(gazetteer.district("Manhattan")).isEmpty();
+    }
+
+    @Test
+    void acceptsCustomLists() {
+        Gazetteer custom = new Gazetteer(List.of("Quba"), List.of("Qırmızı Qəsəbə"));
+
+        assertThat(custom.city("quba")).contains("Quba");
+        assertThat(custom.district("qirmizi qesebe")).contains("Qırmızı Qəsəbə");
+        assertThat(custom.city("Bakı")).isEmpty();
+    }
+}
