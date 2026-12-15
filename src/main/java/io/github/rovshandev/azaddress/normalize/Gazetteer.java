@@ -10,6 +10,9 @@ import java.util.stream.Collectors;
 /**
  * Dictionary of known place names. Finds the official spelling for any common way of writing it.
  *
+ * <p>Lookup is exact after folding ("Bakı" = "baki"). If nothing matches, one typo is tolerated in
+ * names of 5+ letters ("agcebedi" -> "Ağcabədi"), but only when exactly one name is that close.
+ *
  * <p>Built-in data: the 11 cities of republican status, the 12 districts of Bakı and the 67 rayons
  * of Azerbaijan (60 + 7 in Nakhchivan), as listed in "Administrative divisions of Azerbaijan" (Wikipedia).
  */
@@ -60,22 +63,41 @@ public final class Gazetteer {
 
     /** "baki", "BAKI", "Bakı" -> Optional["Bakı"]; unknown names -> Optional.empty(). */
     public Optional<String> city(String raw) {
-        return Optional.ofNullable(citiesByKey.get(AzText.fold(raw)));
+        return lookup(citiesByKey, raw);
     }
 
     /** A district of the city, e.g. "xetai" -> Optional["Xətai"]. */
     public Optional<String> district(String raw) {
-        return Optional.ofNullable(districtsByKey.get(AzText.fold(raw)));
+        return lookup(districtsByKey, raw);
     }
 
     /** A rayon of Azerbaijan, e.g. "agcabedi" -> Optional["Ağcabədi"]. */
     public Optional<String> region(String raw) {
-        return Optional.ofNullable(regionsByKey.get(AzText.fold(raw)));
+        return lookup(regionsByKey, raw);
     }
 
     /** The city that the districts belong to: "Bakı" for the built-in data, empty for custom lists. */
     public Optional<String> cityOfDistricts() {
         return Optional.ofNullable(cityOfDistricts);
+    }
+
+    /** Names this long or longer may contain one typo. Shorter names must match exactly. */
+    private static final int MIN_LENGTH_FOR_TYPO = 5;
+
+    private static Optional<String> lookup(Map<String, String> namesByKey, String raw) {
+        String key = AzText.fold(raw);
+        String exact = namesByKey.get(key);
+        if (exact != null) {
+            return Optional.of(exact);
+        }
+        if (key.length() < MIN_LENGTH_FOR_TYPO) {
+            return Optional.empty();
+        }
+        List<String> closeKeys = namesByKey.keySet().stream()
+                .filter(candidate -> Math.abs(candidate.length() - key.length()) <= 1)
+                .filter(candidate -> Levenshtein.distance(key, candidate) == 1)
+                .toList();
+        return closeKeys.size() == 1 ? Optional.of(namesByKey.get(closeKeys.get(0))) : Optional.empty();
     }
 
     private static Map<String, String> index(Collection<String> names) {

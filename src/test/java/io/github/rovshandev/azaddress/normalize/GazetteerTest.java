@@ -32,6 +32,24 @@ class GazetteerTest {
     }
 
     @Test
+    void toleratesOneTypoInLongNames() {
+        assertThat(gazetteer.region("agcebedi")).contains("Ağcabədi");
+        assertThat(gazetteer.city("Sumqayt")).contains("Sumqayıt");
+    }
+
+    @Test
+    void shortNamesMustMatchExactly() {
+        assertThat(gazetteer.region("qaz")).isEmpty(); // "Qax" is 1 edit away, but 3 letters is too short
+    }
+
+    @Test
+    void ambiguousTypoMatchesNothing() {
+        Gazetteer custom = new Gazetteer(java.util.List.of("Abcdef", "Abcdeg"), java.util.List.of());
+
+        assertThat(custom.city("abcdex")).isEmpty(); // 1 edit from both names: refuse to guess
+    }
+
+    @Test
     void returnsEmptyForUnknownNames() {
         assertThat(gazetteer.city("Paris")).isEmpty();
         assertThat(gazetteer.district("Manhattan")).isEmpty();

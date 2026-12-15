@@ -7,7 +7,7 @@ Sərbəst formada yazılmış Azərbaycan ünvanlarını normallaşdıran və hi
 
 *Java library that normalizes and parses free-form Azerbaijani addresses.*
 
-> **Status:** ilkin versiya (v0.1 hazırlanır). Parser işləyir, 44 test keçir; aşağıdakı məhdudiyyətlərə bax.
+> **Status:** ilkin versiya (v0.1 hazırlanır). Parser işləyir, 56 test keçir; aşağıdakı məhdudiyyətlərə bax.
 
 ## Problem
 
@@ -75,7 +75,7 @@ cd az-address
 
 - Kəndlər və qəsəbələr lüğətdə yoxdur; işarə sözü ilə (`şəhəri`) yazılanda yenə tanınır.
 - Mərkəzi rayonla eyniadlı olmayan rayonlarda şəhər rayonun adı ilə götürülür (məs. `Abşeron rayonu` → şəhər `Abşeron`, əslində Xırdalan), əgər şəhər ayrıca yazılmayıbsa.
-- Yazı səhvləri düzəldilmir: `agcebedi` → `Agcebedi` (düzgünü `Ağcabədi`).
+- Yazı səhvi yalnız şəhər və rayon adlarında, 5+ hərfli adlarda və bir hərflik səhvdə düzəldilir (Levenshtein məsafəsi 1): `agcebedi` → `Ağcabədi`, `Sumqayt` → `Sumqayıt`. İki ada eyni dərəcədə yaxındırsa, təxmin edilmir. Küçə adlarındakı səhvlər düzəldilmir.
 - İngilis transliterasiyası tanınmır: `Khatai`, `Lankaran` (orada `ə` → `a` yazılır).
 - Vergülsüz və işarə sözsüz uzun yazılışlar səhv ayrıla bilər: `Bakı Xətai Babək pr 12` → küçə `Xətai Babək Pr`.
 - Küçə adlarında `ə`, `ş`, `ç` hərfləri bərpa olunmur: `neftciler` → `Neftciler`.
