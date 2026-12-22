@@ -1,6 +1,7 @@
 package io.github.rovshandev.azaddress.parser;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.rovshandev.azaddress.model.Address;
 import java.util.Set;
@@ -36,6 +37,12 @@ class AddressParserTest {
         Nizami street 96, Nasimi district, Baku                 | Bakı     | Nəsimi   | Nizami        | 96 | -
         Khatai, 28 May 15                                       | Bakı     | Xətai    | 28 May        | 15 | -
         Ganja, Ataturk ave. 25, apt. 3                          | Gəncə    | -        | Ataturk       | 25 | 3
+        Bakı Xətai Babək pr 12                                  | Bakı     | Xətai    | Babək         | 12 | -
+        baki nesimi nizami kuc 96                               | Bakı     | Nəsimi   | Nizami        | 96 | -
+        Bakı Nizami Gəncəvi küç 5                               | Bakı     | -        | Nizami Gəncəvi | 5 | -
+        Bakı Nəsimi küç. 7                                      | Bakı     | -        | Nəsimi        | 7  | -
+        Bakı 28 May küç. 15                                     | Bakı     | -        | 28 May        | 15 | -
+        Gəncə Nizami Gəncəvi küç 5                              | Gəncə    | -        | Nizami Gəncəvi | 5 | -
         Lankaran city, Hazi Aslanov st 10                       | Lənkəran | -        | Hazi Aslanov  | 10 | -
         """)
     void parsesCommonSpellings(String raw, String city, String district, String street,
@@ -62,5 +69,15 @@ class AddressParserTest {
     @ValueSource(strings = {"   ", "Bakı, Nəsimi r-nu", "salam dünya"})
     void returnsEmptyWhenCityOrStreetIsMissing(String raw) {
         assertThat(parser.parse(raw)).isEmpty();
+    }
+
+    @Test
+    void parseOrThrowKeepsTheInputButNotInTheMessage() {
+        assertThat(parser.parseOrThrow("Bakı, Nizami 96").street()).isEqualTo("Nizami");
+        assertThatThrownBy(() -> parser.parseOrThrow("salam dünya"))
+                .isInstanceOfSatisfying(InvalidAddressException.class, e -> {
+                    assertThat(e.input()).isEqualTo("salam dünya");
+                    assertThat(e.getMessage()).doesNotContain("salam");
+                });
     }
 }

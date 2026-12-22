@@ -31,7 +31,7 @@ public final class AddressParser {
             Map.entry("ray.", Role.DISTRICT), Map.entry("rayon", Role.DISTRICT), Map.entry("rayonu", Role.DISTRICT),
             Map.entry("k.", Role.STREET), Map.entry("kuc", Role.STREET), Map.entry("kuc.", Role.STREET),
             Map.entry("kuce", Role.STREET), Map.entry("kucesi", Role.STREET),
-            Map.entry("pr.", Role.STREET), Map.entry("prospekt", Role.STREET), Map.entry("prospekti", Role.STREET),
+            Map.entry("pr", Role.STREET), Map.entry("pr.", Role.STREET), Map.entry("prospekt", Role.STREET), Map.entry("prospekti", Role.STREET),
             // English
             Map.entry("city", Role.CITY),
             Map.entry("district", Role.DISTRICT), Map.entry("dist.", Role.DISTRICT),
@@ -119,6 +119,15 @@ public final class AddressParser {
         return Optional.of(new Address(draft.city, draft.district, draft.street, draft.building, draft.apartment));
     }
 
+    /**
+     * Same as {@link #parse}, for callers that treat a bad address as an error.
+     *
+     * @throws InvalidAddressException if city or street cannot be found
+     */
+    public Address parseOrThrow(String raw) {
+        return parse(raw).orElseThrow(() -> new InvalidAddressException(raw));
+    }
+
     /** Lower-cases, separates commas and glued markers, splits on spaces. */
     private static List<String> tokenize(String raw) {
         String text = AzText.clean(raw).replace(",", " , ");
@@ -128,9 +137,10 @@ public final class AddressParser {
                 .toList();
     }
 
-    /** "28 May 15": a number followed by a word, before any street was found, is part of a street name. */
-    private static boolean startsStreetName(Draft draft, List<String> tokens, int i) {
-        if (!draft.pending.isEmpty() || draft.street != null || i + 1 >= tokens.size()) {
+    /** "28 May 15" or "Bakı 28 May 15": a number followed by a word, before any street, is part of a street name. */
+    private boolean startsStreetName(Draft draft, List<String> tokens, int i) {
+        boolean onlyCityBefore = draft.pending.size() == 1 && gazetteer.city(draft.pending.getFirst()).isPresent();
+        if (!(draft.pending.isEmpty() || onlyCityBefore) || draft.street != null || i + 1 >= tokens.size()) {
             return false;
         }
         String next = tokens.get(i + 1);
@@ -213,8 +223,39 @@ public final class AddressParser {
                     draft.district = titleCase(name);
                 }
             }
-            case STREET -> draft.street = titleCase(name);
+            case STREET -> draft.street = titleCase(String.join(" ", withoutLeadingPlaces(draft, words)));
         }
+    }
+
+    /**
+     * No commas: "bakı xətai babək pr" is a city, a district and only then the street. Leading words are taken
+     * as places while at least one word is left for the street, and only when the first one is a city.
+     */
+    private List<String> withoutLeadingPlaces(Draft draft, List<String> words) {
+        if (words.size() < 2 || draft.city != null) {
+            return words;
+        }
+        Optional<String> city = gazetteer.city(words.getFirst());
+        if (city.isEmpty()) {
+            return words;
+        }
+        draft.city = city.get();
+        List<String> rest = words.subList(1, words.size());
+        boolean districtsKnown = gazetteer.cityOfDistricts().equals(city);
+        if (rest.size() < 2 || draft.district != null || !districtsKnown || isPersonName(rest)) {
+            return rest;
+        }
+        Optional<String> district = gazetteer.district(rest.getFirst());
+        if (district.isEmpty()) {
+            return rest;
+        }
+        draft.district = district.get();
+        return rest.subList(1, rest.size());
+    }
+
+    /** "Nizami Gəncəvi" is the poet, not the Nizami district followed by a street. */
+    private static boolean isPersonName(List<String> words) {
+        return AzText.fold(words.get(0)).equals("nizami") && AzText.fold(words.get(1)).equals("gencevi");
     }
 
     /** "28 may" -> "28 May", "nizami" -> "Nizami". */
